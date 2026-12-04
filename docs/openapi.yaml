@@ -1,0 +1,293 @@
+
+openapi: 3.0.3
+
+info:
+  title: API Agência de Viagens
+  version: 1.0.0
+  description: API RESTful da disciplina Desenvolvimento Backend II.
+
+servers:
+  - url: http://localhost:3000
+    description: Desenvolvimento
+
+tags:
+  - name: Pacotes
+    description: Cadastro e consulta de Pacotes
+
+components:
+  schemas:
+    Pacote:
+      type: object
+      required: [id, destino, dataSaida, dias, preco, vagas, ativo]
+      properties:
+        id: { type: integer, readOnly: true, example: 1 }
+        destino: { type: string, example: Bahia }
+        dataSaida: { type: string, format: date, example: '2027-07-18' }
+        dias: { type: integer, example: 5 }
+        preco: { type: number, example: 2000 }
+        vagas: { type: integer, example: 15 }
+        descricao: { type: string, example: Pacote de férias com praias }
+        ativo: { type: boolean, example: true }
+
+    PacoteNovo:
+      type: object
+      required: [destino, dataSaida, dias, preco, vagas, ativo]
+      properties:
+        destino: { type: string, example: Rio de Janeiro }
+        dataSaida: { type: string, format: date, example: '2026-12-25' }
+        dias: { type: integer, example: 11 }
+        preco: { type: number, example: 1900 }
+        vagas: { type: integer, example: 20 }
+        descricao: { type: string, example: Chalé próximo ao Pão de Açúcar }
+        ativo: { type: boolean, example: false }
+
+    PacoteParcial:
+      type: object
+      properties:
+        destino: { type: string, example: Itália }
+        dataSaida: { type: string, format: date, example: '2027-01-20' }
+        dias: { type: integer, example: 7 }
+        preco: { type: number, example: 999 }
+        vagas: { type: integer, example: 15 }
+        descricao: { type: string, example: Praias lindas }
+        ativo: { type: boolean, example: true }
+
+    PaginaPacote:
+      type: object
+      properties:
+        dados:
+          type: array
+          items: { $ref: '#/components/schemas/Pacote' }
+        total: { type: integer, example: 15 }
+        pagina: { type: integer, example: 1 }
+        limite: { type: integer, example: 10 }
+
+    Erro:
+      type: object
+      required: [erro]
+      properties:
+        erro:
+          type: string
+          example: Erro na requisição
+
+  parameters:
+    idPacote:
+      in: path
+      name: id
+      required: true
+      description: Identificador do Pacote
+      schema:
+        type: integer
+        minimum: 1
+        example: 1
+
+  responses:
+    RequisicaoInvalida:
+      description: Parâmetro malformatado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            erro: Parâmetros de consulta inválidos
+    
+    RequisicaoInvalidaId: 
+      description: Identificador do pacote inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            erro: ID inválido
+
+    NaoEncontrado:
+      description: Pacote não encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            erro: Pacote não encontrado
+
+    TipoNaoSuportado:
+      description: O corpo não foi enviado como application/json
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            erro: Content-Type deve ser application/json
+
+    EntidadeInvalida:
+      description: Corpo com campos ausentes ou tipo inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            erro: Dados do pacote inválidos
+
+    Conflito:
+      description: Pacotes com mesmo destino não são permitidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            erro: Já existe um pacote com esse destino
+
+paths:
+  /pacotes/ultimas-vagas:
+    get:
+      tags: [Pacotes]
+      operationId: listarUltimasVagas
+      summary: Lista os Pacotes que possuem poucas vagas disponíveis
+      responses:
+        '200':
+          description: Página de pacotes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaPacote'
+
+  /pacotes:
+    get:
+      tags: [Pacotes]
+      operationId: listarPacotes
+      summary: Lista os Pacotes, com filtros e paginação
+      parameters:
+        - { in: query, name: busca, schema: { type: string } }
+        - { in: query, name: precoMin, schema: { type: number } }
+        - { in: query, name: precoMax, schema: { type: number } }
+        - { in: query, name: ordem, schema: { type: string, enum: [preco, dias] } }
+        - { in: query, name: direcao, schema: { type: string, enum: [asc, desc], default: asc } }
+        - { in: query, name: ativo, schema: { type: boolean } }
+        - { in: query, name: pagina, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: limite, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+      responses:
+        '200':
+          description: Página de pacotes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaPacote'
+        '400':
+          $ref: '#/components/responses/RequisicaoInvalida'
+
+    post:
+      tags: [Pacotes]
+      operationId: criarPacote
+      summary: Cria um pacote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PacoteNovo'
+      responses:
+        '201':
+          description: Pacote criado
+          headers:
+            Location:
+              description: URL do pacote novo
+              schema:
+                type: string
+                example: /pacotes/5
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pacote'
+        '415':
+          $ref: '#/components/responses/TipoNaoSuportado'
+        '422':
+          $ref: '#/components/responses/EntidadeInvalida'
+        '409':
+          $ref: '#/components/responses/Conflito'
+
+  /pacotes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/idPacote'
+
+    get:
+      tags: [Pacotes]
+      operationId: buscarPacote
+      summary: Busca um pacote pelo ID
+      responses:
+        '200':
+          description: Pacote encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pacote'
+        '400':
+          $ref: '#/components/responses/RequisicaoInvalidaId'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+
+    put:
+      tags: [Pacotes]
+      operationId: substituirPacote
+      summary: Substitui um pacote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PacoteNovo'
+      responses:
+        '200':
+          description: Pacote atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pacote'
+        '400':
+          $ref: '#/components/responses/RequisicaoInvalidaId'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+        '415':
+          $ref: '#/components/responses/TipoNaoSuportado'
+        '422':
+          $ref: '#/components/responses/EntidadeInvalida'
+        '409':
+          $ref: '#/components/responses/Conflito'
+
+    patch:
+      tags: [Pacotes]
+      operationId: atualizarPacote
+      summary: Atualiza parte de um pacote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PacoteParcial'
+      responses:
+        '200':
+          description: Pacote atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pacote'
+        '400':
+          $ref: '#/components/responses/RequisicaoInvalidaId'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+        '415':
+          $ref: '#/components/responses/TipoNaoSuportado'
+        '422':
+          $ref: '#/components/responses/EntidadeInvalida'
+        '409':
+          $ref: '#/components/responses/Conflito'
+
+    delete:
+      tags: [Pacotes]
+      operationId: removerPacote
+      summary: Remove um pacote
+      responses:
+        '204':
+          description: Pacote removido (sem corpo)
+        '400':
+          $ref: '#/components/responses/RequisicaoInvalidaId'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
