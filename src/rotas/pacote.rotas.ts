@@ -6,6 +6,7 @@ export const pacoteRotas = Router();
 
 pacoteRotas.get('/pacotes/ultimas-vagas', controller.ultimasVagas);
 
+
 pacoteRotas.route('/pacotes')
 .get(controller.listar)
 .post(controller.criar)
